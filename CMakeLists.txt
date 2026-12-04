@@ -19,4 +19,35 @@ option(WARMSTART_TSAN "Enable ThreadSanitizer instead of ASan/UBSan" OFF)
 find_package(Threads REQUIRED)
 find_package(CURL REQUIRED)
 
-# Targets are introduced by the subsystem commits that add their sources.
+set(WARMSTART_SOURCES
+  src/types.cpp
+  src/sha256.cpp
+  src/cache_key.cpp
+  src/policy.cpp
+  src/metrics.cpp
+  src/embedding/hashed_ngram.cpp
+  src/storage/memory_store.cpp
+  src/json_util.cpp
+)
+
+add_library(warmstart_core STATIC ${WARMSTART_SOURCES})
+target_include_directories(warmstart_core PUBLIC include PRIVATE third_party src)
+target_link_libraries(warmstart_core PUBLIC Threads::Threads CURL::libcurl)
+
+if(WARMSTART_SANITIZE)
+  target_compile_options(warmstart_core PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer -g)
+  target_link_options(warmstart_core PUBLIC -fsanitize=address,undefined)
+elseif(WARMSTART_TSAN)
+  target_compile_options(warmstart_core PUBLIC -fsanitize=thread -fno-omit-frame-pointer -g)
+  target_link_options(warmstart_core PUBLIC -fsanitize=thread)
+endif()
+
+if(WARMSTART_BUILD_TESTS)
+  add_executable(warmstart-tests
+    tests/test_main.cpp
+    tests/test_hashed_ngram.cpp
+    tests/test_memory_store.cpp
+  )
+  target_include_directories(warmstart-tests PRIVATE third_party)
+  target_link_libraries(warmstart-tests PRIVATE warmstart_core)
+endif()
