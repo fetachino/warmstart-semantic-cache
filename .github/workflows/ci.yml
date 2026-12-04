@@ -1,0 +1,32 @@
+name: warmstart-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake libcurl4-openssl-dev g++ clang
+      - name: Configure (Release)
+        run: cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build-release -j $(nproc)
+      - name: Tests
+        run: ./build-release/warmstart-tests
+      - name: Workload smoke (offline embedding, mock path via CLI demo requires LLM; exercise unit-tested engine only)
+        run: |
+          ./build-release/warmstart version
+          ./build-release/warmstart-bench 2>&1 | head -3 || true
+      - name: Configure (Debug + ASan/UBSan)
+        run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DWARMSTART_SANITIZE=ON
+      - name: Build + run sanitized tests
+        run: cmake --build build-asan -j $(nproc) && ./build-asan/warmstart-tests
+      - name: Configure (clang + TSan)
+        run: cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug -DWARMSTART_TSAN=ON -DCMAKE_CXX_COMPILER=clang++
+      - name: Build + run thread-sanitized tests
+        run: cmake --build build-tsan -j $(nproc) && ./build-tsan/warmstart-tests
