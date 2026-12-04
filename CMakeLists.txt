@@ -30,6 +30,8 @@ set(WARMSTART_SOURCES
   src/json_util.cpp
   src/embedding/openai_compat.cpp
   src/storage/file_store.cpp
+  src/cache_engine.cpp
+  src/config.cpp
 )
 
 add_library(warmstart_core STATIC ${WARMSTART_SOURCES})
@@ -50,6 +52,9 @@ if(WARMSTART_BUILD_TESTS)
     tests/test_hashed_ngram.cpp
     tests/test_memory_store.cpp
     tests/test_file_store.cpp
+    tests/test_cache_key.cpp
+    tests/test_policy.cpp
+    tests/test_cache_engine.cpp
   )
   target_include_directories(warmstart-tests PRIVATE third_party)
   target_link_libraries(warmstart-tests PRIVATE warmstart_core)
