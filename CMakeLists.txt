@@ -36,6 +36,8 @@ set(WARMSTART_SOURCES
   src/adapters/inference_provider.cpp
   src/adapters/openai_chat.cpp
   src/adapters/cached_completer.cpp
+  src/net/http_server.cpp
+  src/server/routes.cpp
 )
 
 add_library(warmstart_core STATIC ${WARMSTART_SOURCES})
@@ -49,6 +51,11 @@ elseif(WARMSTART_TSAN)
   target_compile_options(warmstart_core PUBLIC -fsanitize=thread -fno-omit-frame-pointer -g)
   target_link_options(warmstart_core PUBLIC -fsanitize=thread)
 endif()
+
+add_executable(warmstart app/warmstart_cli.cpp app/demo_cmd.cpp app/server_cmd.cpp)
+target_include_directories(warmstart PRIVATE src)
+target_link_libraries(warmstart PRIVATE warmstart_core)
+target_compile_definitions(warmstart PRIVATE WARMSTART_WITH_SERVER=1)
 
 if(WARMSTART_BUILD_TESTS)
   add_executable(warmstart-tests

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warmstart - semantic response cache console</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c2330; --border: #2d3748;
+    --text: #e6edf3; --muted: #8b949e; --accent: #4ec9a4; --warn: #e3b341;
+    --bad: #f85149; --blue: #58a6ff; --mono: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 18px 24px 10px; }
+  header h1 { font-size: 19px; margin: 0; letter-spacing: 0.3px; }
+  header .sub { color: var(--muted); font-size: 12.5px; }
+  header .engine { margin-left: auto; color: var(--muted); font-size: 12px;
+                   font-family: var(--mono); }
+  .wrap { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(300px, 400px);
+          gap: 16px; padding: 8px 24px 24px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+           padding: 14px 16px; }
+  .panel h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase;
+              letter-spacing: 1px; color: var(--muted); }
+  label { display: block; font-size: 11px; color: var(--muted); margin: 8px 0 3px; }
+  input, select { width: 100%; background: var(--panel2); border: 1px solid var(--border);
+                  color: var(--text); border-radius: 6px; padding: 7px 9px; font-size: 13px; }
+  textarea { width: 100%; min-height: 74px; resize: vertical; background: var(--panel2);
+             border: 1px solid var(--border); color: var(--text); border-radius: 6px;
+             padding: 9px; font-size: 13.5px; font-family: inherit; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button.send { margin-top: 12px; width: 100%; background: var(--accent); color: #06251c;
+                border: none; border-radius: 7px; padding: 10px; font-size: 14px;
+                font-weight: 600; cursor: pointer; }
+  button.send:disabled { opacity: 0.55; cursor: default; }
+  button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text);
+                 border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+  .chips { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+  .chip { font-family: var(--mono); font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+  .chip.hit  { background: rgba(78, 201, 164, 0.16); color: var(--accent); border: 1px solid rgba(78,201,164,.4); }
+  .chip.miss { background: rgba(88, 166, 255, 0.14); color: var(--blue); border: 1px solid rgba(88,166,255,.4); }
+  .chip.unsafe { background: rgba(248, 81, 73, 0.15); color: var(--bad); border: 1px solid rgba(248,81,73,.45); }
+  .outcome { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+  .lat-bar-wrap { display: grid; grid-template-columns: 130px 1fr 76px; gap: 8px;
+                  align-items: center; font-family: var(--mono); font-size: 11.5px; margin: 3px 0; }
+  .lat-bar { height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; }
+  .lat-bar.total { background: var(--blue); }
+  .lat-bar.stroke { background: var(--warn); }
+  .response { font-family: var(--mono); font-size: 12px; color: var(--muted);
+              white-space: normal; max-height: 120px; overflow-y: auto; margin-top: 6px; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .metric { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+            padding: 8px 10px; }
+  .metric .v { font-size: 17px; font-weight: 700; font-family: var(--mono); }
+  .metric .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .7px; }
+  .table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+  .table th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px;
+              border-bottom: 1px solid var(--border); }
+  .table td { padding: 4px 6px; border-bottom: 1px solid rgba(45,55,72,.5); }
+  .key-slice { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inv-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .history { max-height: 430px; overflow-y: auto; }
+  .h-item { border: 1px solid var(--border); background: var(--panel2); border-radius: 8px;
+            padding: 8px 10px; margin-bottom: 8px; }
+  .h-item .q { font-size: 12.5px; margin-bottom: 5px; }
+  .h-item .row2 { display: flex; gap: 10px; align-items: center; font-family: var(--mono);
+                  font-size: 11px; color: var(--muted); }
+  .lat-big { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--text); }
+  .vs { color: var(--muted); font-size: 10.5px; }
+  .saved { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Warmstart</h1>
+  <span class="sub">semantic response cache &amp; inference optimization layer</span>
+  <span class="engine" id="engine-info"></span>
+</header>
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h2>Request</h2>
+      <textarea id="prompt">How do I reset my password in the mobile app?</textarea>
+      <div class="row">
+        <div>
+          <label>Tenant</label>
+          <input id="tenant" value="acme">
+        </div>
+        <div>
+          <label>Prompt template version</label>
+          <input id="prompt_version" value="v1">
+        </div>
+      </div>
+      <div class="chips" id="scenario-chips">
+        <button class="ghost" data-fill="cold">Cold miss</button>
+        <button class="ghost" data-fill="repeat">Exact repeat</button>
+        <button class="ghost" data-fill="paraphrase">Semantic match</button>
+        <button class="ghost" data-fill="negated">Guard reject</button>
+        <button class="ghost" data-fill="tenant">Tenant reject</button>
+      </div>
+      <button class="send" id="send">Complete</button>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Result</h2>
+      <div id="outcome-empty" style="color:var(--muted); font-size:12.5px">
+        Send a request to see the cache decision, measured latency, and which entry served it.
+      </div>
+      <div id="outcome" style="display:none">
+        <div class="chips" id="status-chips"></div>
+        <div class="lat-bar-wrap"><span>lookup</span><div class="lat-bar" id="bar-lookup"></div><span id="lat-lookup"></span></div>
+        <div class="lat-bar-wrap"><span>inference</span><div class="lat-bar stroke" id="bar-provider"></div><span id="lat-provider"></span></div>
+        <div class="lat-bar-wrap"><span>end-to-end</span><div class="lat-bar total" id="bar-total"></div><span id="lat-total"></span></div>
+        <div id="sim-line" style="display:none; font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-top:4px;"></div>
+        <div class="response" id="response"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Recent decisions</h2>
+      <div class="history" id="history"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Live metrics</h2>
+      <div class="metrics-grid">
+        <div class="metric"><div class="v" id="m-hitrate">–</div><div class="k">hit rate</div></div>
+        <div class="metric"><div class="v" id="m-lookups">–</div><div class="k">lookups</div></div>
+        <div class="metric"><div class="v" id="m-size">–</div><div class="k">cached</div></div>
+        <div class="metric"><div class="v" id="m-exact">–</div><div class="k">exact hits</div></div>
+        <div class="metric"><div class="v" id="m-semantic">–</div><div class="k">semantic hits</div></div>
+        <div class="metric"><div class="v" id="m-unsafe">–</div><div class="k">unsafe rejected</div></div>
+        <div class="metric"><div class="v" id="m-p50">–</div><div class="k">lookup p50</div></div>
+        <div class="metric"><div class="v" id="m-p95">–</div><div class="k">lookup p95</div></div>
+        <div class="metric"><div class="v" id="m-evict">–</div><div class="k">evictions</div></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Cache entries</h2>
+      <table class="table">
+        <thead><tr><th>key</th><th>tenant</th><th>ver</th><th>hits</th></tr></thead>
+        <tbody id="entries"></tbody>
+      </table>
+      <div class="inv-actions">
+        <button class="ghost" id="inv-all">Invalidate all</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const scenarios = {
+  cold:      { prompt: "How do I reset my password in the mobile app?", tenant: "acme", version: "v1" },
+  repeat:    { prompt: "How do I reset my password in the mobile app?", tenant: "acme", version: "v1" },
+  paraphrase:{ prompt: "password reset instructions for the mobile application", tenant: "acme", version: "v1" },
+  negated:   { prompt: "Why can't I reset my password in the mobile app?", tenant: "acme", version: "v1" },
+  tenant:    { prompt: "How do I reset my password in the mobile app?", tenant: "globex", version: "v1" },
+};
+
+let lastHitLatency = null;
+const fmtUs = (us) => {
+  const ms = us / 1000;
+  return ms >= 1000 ? (ms/1000).toFixed(2) + " s" : ms.toFixed(1) + " ms";
+};
+
+async function refreshMetrics() {
+  try {
+    const m = await (await fetch("/api/metrics")).json();
+    document.getElementById("m-hitrate").textContent = (m.hit_rate * 100).toFixed(1) + "%";
+    document.getElementById("m-lookups").textContent = m.lookups;
+    document.getElementById("m-size").textContent = m.cache_size;
+    document.getElementById("m-exact").textContent = m.exact_hits;
+    document.getElementById("m-semantic").textContent = m.semantic_hits;
+    document.getElementById("m-unsafe").textContent = m.unsafe_rejections;
+    const ll = m.lookup_latency_us || {};
+    document.getElementById("m-p50").textContent = ll.p50 ? (ll.p50/1000).toFixed(1) + " ms" : "–";
+    document.getElementById("m-p95").textContent = ll.p95 ? (ll.p95/1000).toFixed(1) + " ms" : "–";
+    document.getElementById("m-evict").textContent = m.evictions;
+    document.getElementById("engine-info").textContent =
+      `engine: ${m.cache_size} entries | threshold: see config | storage: file`;
+    const entries = await (await fetch("/api/entries")).json();
+    const tb = document.getElementById("entries");
+    tb.innerHTML = entries.slice(0, 12).map(e =>
+      `<tr><td class="key-slice">${e.key.slice(0,16)}…</td><td>${e.tenant_id}</td>
+       <td>${e.prompt_version}</td><td>${e.hits}</td></tr>`).join("");
+  } catch (e) { /* server briefly busy during inference */ }
+}
+
+function bar(el, us, max) {
+  const maxUs = Math.max(max, us, 1);
+  el.style.width = Math.max(2, 100 * us / maxUs) + "%";
+}
+
+async function send() {
+  const btn = document.getElementById("send");
+  btn.disabled = true;
+  const body = {
+    prompt: document.getElementById("prompt").value,
+    tenant_id: document.getElementById("tenant").value,
+    prompt_version: document.getElementById("prompt_version").value,
+    namespace_id: "support-bot",
+    params: { temperature: 0.3, top_p: 1.0, max_tokens: 64 },
+  };
+  try {
+    const r = await (await fetch("/api/complete", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })).json();
+    document.getElementById("outcome-empty").style.display = "none";
+    const oc = document.getElementById("outcome");
+    oc.style.display = "block";
+
+    const chips = [];
+    if (r.cache_status === "exact_hit") chips.push(['hit', 'EXACT HIT']);
+    else if (r.cache_status === "semantic_hit") chips.push(['hit', `SEMANTIC HIT · ${r.similarity.toFixed(3)}`]);
+    else if (r.cache_status === "unsafe_rejected") chips.push(['unsafe', `UNSAFE · ${r.rejection_reason}`]);
+    else chips.push(['miss', 'MISS']);
+    if (r.served_from_cache) chips.push(['hit', `INSTEAD OF ${fmtUs(r.provider_latency_us||inferenceGuess(r))} INFERENCE`]);
+    else chips.push(['miss', `INFERENCE ${fmtUs(r.provider_latency_us)}`]);
+    document.getElementById("status-chips").innerHTML =
+      chips.map(([c, t]) => `<span class="chip ${c}">${t}</span>`).join("");
+
+    bar(document.getElementById("bar-lookup"), r.lookup_latency_us, r.provider_latency_us);
+    bar(document.getElementById("bar-provider"), r.provider_latency_us || 0, r.provider_latency_us);
+    bar(document.getElementById("bar-total"), r.total_latency_us, r.provider_latency_us);
+    document.getElementById("lat-lookup").textContent = fmtUs(r.lookup_latency_us);
+    document.getElementById("lat-provider").textContent = r.served_from_cache ? "not called" : fmtUs(r.provider_latency_us);
+    document.getElementById("lat-total").textContent = fmtUs(r.total_latency_us);
+    const sim = document.getElementById("sim-line");
+    if (r.similarity > 0 && r.cache_status !== "exact_hit") {
+      sim.style.display = "block";
+      sim.textContent = `similarity ${r.similarity.toFixed(3)}` +
+        (r.rejection_reason !== "none" ? `  ·  rejected by: ${r.rejection_reason}` : "");
+    } else { sim.style.display = "none"; }
+    document.getElementById("response").textContent = r.response;
+
+    // history
+    const h = document.createElement("div");
+    h.className = "h-item";
+    const saved = r.served_from_cache ? `<span class="saved" title="inference avoided">↓ ${fmtUs((r.provider_latency_us || lastHitLatency || 0))} saved</span>` : "";
+    h.innerHTML = `<div class="q">${escapeHtml(body.prompt)}</div>
+      <div class="row2"><span class="chip ${r.cache_status.includes('hit') ? 'hit' : (r.cache_status === 'unsafe_rejected' ? 'unsafe' : 'miss')}">${r.cache_status}</span>
+      <span class="lat-big">${fmtUs(r.total_latency_us)}</span>${saved}</div>`;
+    const hist = document.getElementById("history");
+    hist.prepend(h);
+  } catch(e) {
+    alert("request failed: " + e);
+  }
+  btn.disabled = false;
+  refreshMetrics();
+}
+
+function inferenceGuess(r) { // no provider call took place; use last observed cold latency
+  return lastHitLatency || 0;
+}
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+document.getElementById("send").addEventListener("click", send);
+document.querySelectorAll("#scenario-chips button").forEach(b => {
+  b.addEventListener("click", () => {
+    const s = scenarios[b.dataset.fill];
+    document.getElementById("prompt").value = s.prompt;
+    document.getElementById("tenant").value = s.tenant;
+    document.getElementById("prompt_version").value = s.version;
+    send();
+  });
+});
+document.getElementById("inv-all").addEventListener("click", async () => {
+  await fetch("/api/invalidate", { method: "POST", body: JSON.stringify({ scope: "all" }) });
+  refreshMetrics();
+});
+refreshMetrics();
+setInterval(refreshMetrics, 2500);
+</script>
+</body>
+</html>
