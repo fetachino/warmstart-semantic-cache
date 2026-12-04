@@ -28,6 +28,8 @@ set(WARMSTART_SOURCES
   src/embedding/hashed_ngram.cpp
   src/storage/memory_store.cpp
   src/json_util.cpp
+  src/embedding/openai_compat.cpp
+  src/storage/file_store.cpp
 )
 
 add_library(warmstart_core STATIC ${WARMSTART_SOURCES})
@@ -47,6 +49,7 @@ if(WARMSTART_BUILD_TESTS)
     tests/test_main.cpp
     tests/test_hashed_ngram.cpp
     tests/test_memory_store.cpp
+    tests/test_file_store.cpp
   )
   target_include_directories(warmstart-tests PRIVATE third_party)
   target_link_libraries(warmstart-tests PRIVATE warmstart_core)
