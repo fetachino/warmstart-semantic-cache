@@ -1,0 +1,14 @@
+{
+  "total_target_s": 87,
+  "segments": [
+    { "id": "s01-title", "scene": "title", "text": "Warmstart: a semantic response cache for LLM applications, written in C plus plus. Its job is to skip inference only when reuse is provably safe." },
+    { "id": "s02-cold", "scene": "cold", "text": "A cold request. The cache is empty, so the engine embeds the prompt, finds no candidate, and calls the model. End to end, this took just under one second." },
+    { "id": "s03-exact", "scene": "exact", "text": "The same question again. The metadata-aware key matches exactly, so the stored answer comes back in single-digit milliseconds, with zero tokens sent to the model." },
+    { "id": "s04-semantic", "scene": "semantic", "text": "Now a reworded question. Cosine similarity against the stored embedding clears the threshold, every policy gate passes, and the cached answer is reused. Same latency, still no inference." },
+    { "id": "s05-guard", "scene": "guard", "text": "This one looks almost identical, but it is negated: the answer would be wrong. The content guard detects the conflict and the engine refuses the hit, falling through to fresh inference." },
+    { "id": "s06-tenant", "scene": "tenant", "text": "Same wording, different tenant. Tenant isolation rejects the reuse before similarity even matters. Both rejections are counted and attributed in the metrics." },
+    { "id": "s07-metrics", "scene": "metrics", "text": "The console tracks hits, misses, unsafe rejections, evictions, and lookup latency percentiles, from the same counters the benchmark harness reads." },
+    { "id": "s08-bench", "scene": "bench", "text": "On a labeled thousand-request workload against a live local model, the optimized configuration served most requests from cache while keeping false semantic hits under one percent, with every rejection explained." },
+    { "id": "s09-outro", "scene": "outro", "text": "Warmstart: cache the answers, not the mistakes. Build, benchmark, and reproduction scripts are in the repository." }
+  ]
+}
