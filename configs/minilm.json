@@ -1,0 +1,36 @@
+{
+  "embedding": {
+    "provider": "openai_compat",
+    "base_url": "http://localhost:11434/v1",
+    "model": "all-minilm",
+    "timeout_ms": 15000
+  },
+  "storage": {
+    "backend": "memory",
+    "max_entries": 100000
+  },
+  "server": {
+    "port": 8125,
+    "static_dir": "demo/dashboard"
+  },
+  "llm": {
+    "base_url": "http://localhost:11434/v1",
+    "model": "qwen2.5:0.5b-instruct",
+    "timeout_ms": 60000
+  },
+  "policy": {
+    "semantic_threshold": 0.8,
+    "ttl_ms": 86400000,
+    "max_entries": 100000,
+    "require_same_model": true,
+    "require_same_prompt_version": true,
+    "require_same_tenant": true,
+    "require_same_namespace": true,
+    "content_guard": true,
+    "param_tolerance": {
+      "max_temperature_delta": 0.0,
+      "max_top_p_delta": 0.0,
+      "allow_max_tokens_delta": true
+    }
+  }
+}

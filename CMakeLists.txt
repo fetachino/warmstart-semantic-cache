@@ -25,19 +25,17 @@ set(WARMSTART_SOURCES
   src/cache_key.cpp
   src/policy.cpp
   src/metrics.cpp
-  src/embedding/hashed_ngram.cpp
-  src/storage/memory_store.cpp
-  src/json_util.cpp
-  src/embedding/openai_compat.cpp
-  src/storage/file_store.cpp
   src/cache_engine.cpp
-  src/config.cpp
-  src/engine_factory.cpp
+  src/embedding/hashed_ngram.cpp
+  src/embedding/openai_compat.cpp
+  src/storage/memory_store.cpp
+  src/storage/file_store.cpp
   src/adapters/inference_provider.cpp
   src/adapters/openai_chat.cpp
   src/adapters/cached_completer.cpp
-  src/net/http_server.cpp
-  src/server/routes.cpp
+  src/json_util.cpp
+  src/config.cpp
+  src/engine_factory.cpp
 )
 
 add_library(warmstart_core STATIC ${WARMSTART_SOURCES})
@@ -52,18 +50,30 @@ elseif(WARMSTART_TSAN)
   target_link_options(warmstart_core PUBLIC -fsanitize=thread)
 endif()
 
-add_executable(warmstart app/warmstart_cli.cpp app/demo_cmd.cpp app/server_cmd.cpp)
+add_executable(warmstart app/warmstart_cli.cpp app/demo_cmd.cpp)
 target_include_directories(warmstart PRIVATE src)
 target_link_libraries(warmstart PRIVATE warmstart_core)
-target_compile_definitions(warmstart PRIVATE WARMSTART_WITH_SERVER=1)
+
+add_executable(warmstart-bench benchmarks/bench_main.cpp)
+target_include_directories(warmstart-bench PRIVATE third_party)
+target_link_libraries(warmstart-bench PRIVATE warmstart_core)
+
+if(WARMSTART_BUILD_SERVER)
+  target_sources(warmstart_core PRIVATE
+    src/net/http_server.cpp
+    src/server/routes.cpp
+  )
+  target_sources(warmstart PRIVATE app/server_cmd.cpp)
+  target_compile_definitions(warmstart PRIVATE WARMSTART_WITH_SERVER=1)
+endif()
 
 if(WARMSTART_BUILD_TESTS)
   add_executable(warmstart-tests
     tests/test_main.cpp
+    tests/test_cache_key.cpp
     tests/test_hashed_ngram.cpp
     tests/test_memory_store.cpp
     tests/test_file_store.cpp
-    tests/test_cache_key.cpp
     tests/test_policy.cpp
     tests/test_cache_engine.cpp
     tests/test_concurrency.cpp
@@ -72,3 +82,5 @@ if(WARMSTART_BUILD_TESTS)
   target_include_directories(warmstart-tests PRIVATE third_party)
   target_link_libraries(warmstart-tests PRIVATE warmstart_core)
 endif()
+
+install(TARGETS warmstart warmstart-bench RUNTIME DESTINATION bin)
