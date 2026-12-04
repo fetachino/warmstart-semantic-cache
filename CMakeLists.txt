@@ -32,6 +32,10 @@ set(WARMSTART_SOURCES
   src/storage/file_store.cpp
   src/cache_engine.cpp
   src/config.cpp
+  src/engine_factory.cpp
+  src/adapters/inference_provider.cpp
+  src/adapters/openai_chat.cpp
+  src/adapters/cached_completer.cpp
 )
 
 add_library(warmstart_core STATIC ${WARMSTART_SOURCES})
@@ -55,6 +59,8 @@ if(WARMSTART_BUILD_TESTS)
     tests/test_cache_key.cpp
     tests/test_policy.cpp
     tests/test_cache_engine.cpp
+    tests/test_concurrency.cpp
+    tests/test_cached_completer.cpp
   )
   target_include_directories(warmstart-tests PRIVATE third_party)
   target_link_libraries(warmstart-tests PRIVATE warmstart_core)
